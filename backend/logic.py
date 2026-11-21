@@ -12,6 +12,8 @@ POINTS_FILE = Path(__file__).resolve().parent / "points.json"
 HASHES_FILE = Path(__file__).resolve().parent / "hashes.json"
 BUF_SIZE = 65536
 
+_lock = threading.RLock()
+
 def _parse_csv_row(line):
     """Розбирає рядок із комою або крапкою з комою як роздільником.
 
@@ -55,6 +57,44 @@ def _normalize_date(value):
         return parts[0] + "-" + parts[2] + "-" + parts[1]
     return value
 
+def create_points(file_path):
+    imported, skipped = 0, 0
+    with file_path.open("r", encoding="utf-8") as file:
+        file.seek(0)
+        for line in file:
+            row = _parse_csv_row(line)
+            if row is None:
+                continue
+            try:
+                store.add_point(
+                    name=row["name"],
+                    date=_normalize_date(row["date"]),
+                    period=row["period"],
+                    description=row["description"],
+                    coordinates=[float(row["latitude"]), float(row["longitude"])],
+                    source_url=row["link"]
+                )
+                imported += 1
+            except (KeyError, TypeError, ValueError) as e:
+                print(f"Не вдалося імпортувати точку \"{row["name"]}\": {e}")
+                skipped += 1
+    return imported, skipped
+
+def create_hash(file_path):
+    md5 = hashlib.md5()
+    with file_path.open("r", encoding="utf-8") as file:
+        try:           
+            with _lock:
+                file.seek(0)
+                while True:
+                    data = file.read(BUF_SIZE)
+                    if not data:
+                        break
+                    md5.update(data.encode("utf-8"))
+            return md5.hexdigest()
+        except Exception as e:
+            print(f"Не вдалося створити хеш-значення \"{file_path.name}\": {e}")
+
 
 def setup():
     """Імпортує всі CSV із каталогу data/ у сховище точок."""
@@ -68,25 +108,7 @@ def setup():
         print("Імпортуємо з data/*.csv...")
         for csv_path in sorted(DATA_DIR.glob("*.csv")):
             try:
-                with csv_path.open("r", encoding="utf-8") as file:
-                    file.seek(0)
-                    for line in file:
-                        row = _parse_csv_row(line)
-                        if row is None:
-                            continue
-                        try:
-                            store.add_point(
-                                name=row["name"],
-                                date=_normalize_date(row["date"]),
-                                period=row["period"],
-                                description=row["description"],
-                                coordinates=[float(row["latitude"]), float(row["longitude"])],
-                                source_url=row["link"]
-                            )
-                            imported += 1
-                        except (KeyError, TypeError, ValueError) as e:
-                            skipped += 1
-                            print(f"Не вдалося імпортувати точку \"{row["name"]}\": {e}")
+                imported, skipped = create_points(csv_path)
             except (OSError, UnicodeError, csv.Error) as error:
                 print(f"Помилка читання \"{csv_path.name}\": {error}")
         print(f"Імпорт завершено: {imported} рядків; пропущено: {skipped}; унікальних точок: {len(store.get_points())}.")
@@ -101,19 +123,6 @@ def setup():
             try:
                 with csv_path.open("r", encoding="utf-8") as file:
                     try:
-                        _lock = threading.RLock()
-                        file.seek(0)
-                        md5 = hashlib.md5()
-                        while True:
-                            data = file.read(BUF_SIZE)
-                            if not data:
-                                break
-                            md5.update(data.encode("utf-8"))
-                    except Exception as e:
-                        print(f"Не вдалося створити хеш-значення \"{csv_path.name}\": {e}")
-                        skipped_hashes += 1
-
-                    try:
                         file.seek(0)
                         reader = csv.reader(file)
                         header = next(reader)
@@ -121,7 +130,7 @@ def setup():
                         with _lock:
                             hashes = store.read_hashes()
                             period = int(row1[2])
-                            hashes[period] = {"period": period, "hash": md5.hexdigest()}
+                            hashes[period] = {"period": period, "hash": create_hash(csv_path)}
                             store.write_hashes({key: value for key, value in sorted(hashes.items(), key=lambda item: item[0])})
                             imported_hashes += 1
                     except Exception as e:
@@ -130,9 +139,40 @@ def setup():
             except (OSError, UnicodeError, csv.Error) as error:
                 print(f"Помилка читання \"{csv_path.name}\": {error}")
         print(f"Імпорт завершено: {imported_hashes} рядків; пропущено: {skipped_hashes}; унікальних точок: {len(store.read_hashes())}.")
+
     else:   # check every data/*.csv file for the same hash value
         print(f"Файл hashes.json вже існує - імпортувати хеш-значення не потрібно. \nУнікальних хеш-значень: {len(store.read_hashes())}")
-    
+        has_changed = False
+        changed_files = []
+        for csv_path in sorted(DATA_DIR.glob("*.csv")):
+            try:
+                with csv_path.open("r", encoding="utf-8") as file:
+                    file.seek(0)
+                    reader = csv.reader(file)
+                    header = next(reader)
+                    row1 = next(reader)
+
+                    hashes = store.read_hashes()
+                    points = store.read_points()
+                    period = int(row1[2])
+                    # print(period, hashes[period]["hash"], create_hash(csv_path))
+                    if hashes[period]["hash"] != create_hash(csv_path):
+                        has_changed = True
+                        changed_files.append(csv_path.name)
+                        print(f"Файл {csv_path.name} змінився! Оновлюємо точки цього файлу...")
+                        points = {key:value for key,value in points.items() if value["period"] != period}
+                        store.write_points(points)
+
+                        hashes[period]["hash"] = create_hash(csv_path)
+                        store.write_hashes(hashes)
+                        try:
+                            imported_new, skipped_new = create_points(csv_path)
+                        except (OSError, UnicodeError, csv.Error) as error:
+                            print(f"Помилка читання \"{csv_path.name}\" під час оновлення точок: {error}")
+            except (OSError, UnicodeError, csv.Error) as error:
+                print(f"Помилка читання \"{csv_path.name}\" під час порівняння хеш-значень: {error}")
+        if has_changed: print(f"Оновлення завершено: {imported_new} рядків; не змінено: {abs(len(store.get_points()) - imported_new)}; пропущено: {skipped_new}; унікальних точок: {len(store.get_points())}. \nОновлені файли: \n{"\n".join(changed_files)}.")
+        else: print(f"Оновлення не потрібно, усі хеш-значення співпадають.")
 
 
 def distance_m(a, b):
