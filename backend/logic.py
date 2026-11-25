@@ -138,7 +138,7 @@ def setup():
                         skipped_hashes += 1
             except (OSError, UnicodeError, csv.Error) as error:
                 print(f"Помилка читання \"{csv_path.name}\": {error}")
-        print(f"Імпорт завершено: {imported_hashes} рядків; пропущено: {skipped_hashes}; унікальних точок: {len(store.read_hashes())}.")
+        print(f"Імпорт завершено: {imported_hashes} рядків; пропущено: {skipped_hashes}; унікальних хеш-значень: {len(store.read_hashes())}.")
 
     else:   # check every data/*.csv file for the same hash value
         print(f"Файл hashes.json вже існує - імпортувати хеш-значення не потрібно. \nУнікальних хеш-значень: {len(store.read_hashes())}")
@@ -171,7 +171,7 @@ def setup():
                             print(f"Помилка читання \"{csv_path.name}\" під час оновлення точок: {error}")
             except (OSError, UnicodeError, csv.Error) as error:
                 print(f"Помилка читання \"{csv_path.name}\" під час порівняння хеш-значень: {error}")
-        if has_changed: print(f"Оновлення завершено: {imported_new} рядків; не змінено: {abs(len(store.get_points()) - imported_new)}; пропущено: {skipped_new}; унікальних точок: {len(store.get_points())}. \nОновлені файли: \n{"\n".join(changed_files)}.")
+        if has_changed: print(f"Оновлення завершено: {imported_new} рядків; не змінено: {abs(len(store.get_points()) - imported_new)}; пропущено: {skipped_new}; унікальних хеш-значень: {len(store.get_points())}. \nОновлені файли: \n{"\n".join(changed_files)}.")
         else: print(f"Оновлення не потрібно, усі хеш-значення співпадають.")
 
 
