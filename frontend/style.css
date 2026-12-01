@@ -252,7 +252,7 @@ body {
   top: 0;
   bottom: 0;
   /* центр ручки рухається від thumb/2 до (100% - thumb/2) */
-  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--i) / 6);
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--i) / 7);
   transform: translateX(-50%);
   border-radius: 2px;
   box-shadow: 0 0 0 1px var(--tick-edge);
@@ -356,9 +356,9 @@ body {
   .theme-toggle__label { display: none; }
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 1200px) {
   .timeline__ticks span {
-    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--i) / 6);
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--i) / 7);
     background: var(--tick);
     width: 4px;
     text-indent: 100%;

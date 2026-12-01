@@ -125,9 +125,10 @@ var g_latlng = {lat:undefined, lng:undefined};
     4: 'Повоєнна відбудова',
     5: 'Відлига',
     6: 'Застій',
-    7: 'Перебудова'
+    7: 'Перебудова',
+    8: 'Незалежність'
   };
-  var FIRST = 1, LAST = 7;
+  var FIRST = 1, LAST = 8;
   var currentPeriod = 1;
   var rafId = null;
 

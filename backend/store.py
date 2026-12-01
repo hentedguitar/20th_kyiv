@@ -23,7 +23,7 @@ OUTLINE_FILE = BASE_DIR / "kyiv_outline.txt"
 POINTS_FILE = BASE_DIR / "points.json"
 HASHES_FILE = BASE_DIR / "hashes.json"
 
-YEAR_MIN, YEAR_MAX = 1917, 1991
+YEAR_MIN, YEAR_MAX = 1917, 2000
 PERIODS = {
     1: "Українська революція",
     2: "Міжвоєнний період",
@@ -32,6 +32,7 @@ PERIODS = {
     5: "Відлига",
     6: "Застій",
     7: "Перебудова",
+    8: "Незалежність"
 }
 
 
